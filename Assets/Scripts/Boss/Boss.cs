@@ -1,9 +1,17 @@
 using UnityEngine;
 using SpearWander.Abilities;
 using System.Collections;
+using System;
 
 namespace SpearWander.Boss
 {
+    public enum BossDefeatType
+    {
+        None,
+        Death,
+        Sleep
+    }
+
     [RequireComponent(typeof(Rigidbody2D), typeof(SpriteRenderer), typeof(Animator))]
     public class Boss : MonoBehaviour, IDamageable
     {
@@ -30,6 +38,7 @@ namespace SpearWander.Boss
 
         // State
         protected int currentHealth;
+        protected int currentFatigue;
         protected Transform playerTransform;
         protected bool isDead = false;
 
@@ -49,9 +58,37 @@ namespace SpearWander.Boss
         public bool IsDead => isDead;
         public int CurrentHealth => currentHealth;
         public int MaxHealth => bossData?.maxHealth ?? 10;
+        public int CurrentFatigue => currentFatigue;
+        public int MaxFatigue => Mathf.Max(1, bossData?.maxFatigue ?? 20);
+        public string DisplayName => bossData != null && !string.IsNullOrEmpty(bossData.displayName)
+            ? bossData.displayName
+            : "Boss";
+        public BossDefeatType DefeatType { get; private set; } = BossDefeatType.None;
+        public bool IsAsleep => DefeatType == BossDefeatType.Sleep;
         public WeakPoint WeakPoint => weakPoint;
 
+        public event Action<int, int> HealthChanged;
+        public event Action<int, int> FatigueChanged;
+        public event Action<Boss, BossDefeatType> Defeated;
+
+        /// <summary>
+        /// The boss currently active in the loaded scenes. Lets UI living in a
+        /// different scene find the boss without a serialized reference.
+        /// </summary>
+        public static Boss Current { get; private set; }
+
+        /// <summary>Raised when the active boss changes. Null means no boss is active.</summary>
+        public static event Action<Boss> CurrentChanged;
+
         protected Transform GraphicsTransform => graphicsTransform;
+
+        // Static state survives between Play sessions when domain reload is disabled.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Current = null;
+            CurrentChanged = null;
+        }
 
         protected virtual void Awake()
         {
@@ -63,11 +100,13 @@ namespace SpearWander.Boss
             if (bossData != null)
             {
                 currentHealth = bossData.maxHealth;
+                currentFatigue = Mathf.Max(1, bossData.maxFatigue);
             }
             else
             {
                 Debug.LogError("[Boss] BossData not assigned!");
                 currentHealth = 10;
+                currentFatigue = 20;
             }
 
             // Sync weak point damage multiplier from BossData
@@ -81,6 +120,9 @@ namespace SpearWander.Boss
             {
                 weakPoint.OnDamageReceived += OnWeakPointDamaged;
             }
+
+            Current = this;
+            CurrentChanged?.Invoke(this);
         }
 
         protected virtual void Start()
@@ -108,6 +150,12 @@ namespace SpearWander.Boss
             if (weakPoint != null)
             {
                 weakPoint.OnDamageReceived -= OnWeakPointDamaged;
+            }
+
+            if (Current == this)
+            {
+                Current = null;
+                CurrentChanged?.Invoke(null);
             }
         }
 
@@ -184,7 +232,9 @@ namespace SpearWander.Boss
             }
 
             // Apply damage (weak point multiplier is already applied by WeakPoint component if hit there)
-            currentHealth -= damage;
+            currentHealth = Mathf.Max(0, currentHealth - damage);
+            HealthChanged?.Invoke(currentHealth, MaxHealth);
+            SetFatigue(currentFatigue - bossData.fatiguePerHit);
 
             // Notify weak point for visual feedback
             if (hitWeakPoint && weakPoint != null)
@@ -207,13 +257,70 @@ namespace SpearWander.Boss
             {
                 Die();
             }
+            else if (currentFatigue <= 0)
+            {
+                Sleep();
+            }
 
             return damage > 0;
         }
 
+        public void DrainFatigue(int amount)
+        {
+            if (isDead || amount <= 0) return;
+
+            SetFatigue(currentFatigue - amount);
+            if (currentFatigue <= 0)
+            {
+                Sleep();
+            }
+        }
+
+        private void SetFatigue(int value)
+        {
+            currentFatigue = Mathf.Clamp(value, 0, MaxFatigue);
+            FatigueChanged?.Invoke(currentFatigue, MaxFatigue);
+        }
+
+        protected virtual void Sleep()
+        {
+            if (isDead) return;
+
+            isDead = true;
+            DefeatType = BossDefeatType.Sleep;
+            ResetBehaviourForDefeat();
+
+            SFXManager.Instance?.PlaySFX(
+                bossData != null ? bossData.sleepSfxType : SFXType.EnemyPierced);
+            VFXManager.Instance?.PlayVFX(
+                bossData != null ? bossData.sleepVfxType : VFXType.EnemyDeath,
+                transform.position,
+                Vector2.zero);
+
+            if (animator != null && HasSleepTrigger())
+            {
+                animator.SetTrigger("Sleep");
+            }
+
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector2.zero;
+            }
+
+            Defeated?.Invoke(this, DefeatType);
+        }
+
+        protected virtual void ResetBehaviourForDefeat()
+        {
+        }
+
         protected virtual void Die()
         {
+            if (isDead) return;
+
             isDead = true;
+            DefeatType = BossDefeatType.Death;
+            ResetBehaviourForDefeat();
 
             SFXManager.Instance?.PlaySFX(bossData.deathSfxType);
             VFXManager.Instance?.PlayVFX(bossData.deathVfxType, transform.position, Vector2.zero);
@@ -229,6 +336,23 @@ namespace SpearWander.Boss
 
             // Disable scripts
             enabled = false;
+
+            Defeated?.Invoke(this, DefeatType);
+        }
+
+        private bool HasSleepTrigger()
+        {
+            AnimatorControllerParameter[] parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].name == "Sleep" &&
+                    parameters[i].type == AnimatorControllerParameterType.Trigger)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         #endregion

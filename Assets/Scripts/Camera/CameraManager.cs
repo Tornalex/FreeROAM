@@ -1,27 +1,45 @@
+using System;
 using System.Collections.Generic;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Selects between the three gameplay cameras. CinemachineBrain remains
+/// Selects between the configured gameplay cameras. CinemachineBrain remains
 /// responsible for evaluating the active camera and blending between cameras.
 /// </summary>
 public sealed class CameraManager : MonoBehaviour
 {
+    // Only the selected camera needs to outrank the others. Inactive cameras
+    // share one priority because CinemachineBrain evaluates the highest one.
     private const int ActivePriority = 10;
-    private const int SecondaryPriority = 9;
-    private const int TertiaryPriority = 8;
+    private const int InactivePriority = 0;
+
+    [Serializable]
+    private sealed class CameraSlot
+    {
+        public RoomCameraType type;
+        public CinemachineCamera camera;
+    }
 
     [Header("Fixed Camera")]
     [Tooltip("Time used to move between two Fixed Camera anchors while Fixed is already active.")]
     [SerializeField, Min(0f)] private float fixedAnchorTransitionDuration = 0.25f;
 
     [Header("Gameplay Cameras")]
-    [SerializeField] private CinemachineCamera explorationCamera;
-    [SerializeField] private CinemachineCamera verticalCorridorCamera;
-    [SerializeField] private CinemachineCamera horizontalCorridorCamera;
-    [SerializeField] private CinemachineCamera fixedCamera;
+    [SerializeField] private List<CameraSlot> gameplayCameras = new();
+
+#if UNITY_EDITOR
+    // Legacy serialized assignments kept so the one-time migration in
+    // OnValidate can rebuild gameplayCameras on existing scenes and prefabs.
+    [SerializeField, HideInInspector] private CinemachineCamera explorationCamera;
+    [SerializeField, HideInInspector] private CinemachineCamera verticalCorridorCamera;
+    [SerializeField, HideInInspector] private CinemachineCamera horizontalCorridorCamera;
+    [SerializeField, HideInInspector] private CinemachineCamera fixedCamera;
+#endif
+
+    private readonly Dictionary<RoomCameraType, CameraSlot> _slots =
+        new Dictionary<RoomCameraType, CameraSlot>();
 
     private sealed class CameraSwitchRequest
     {
@@ -77,9 +95,13 @@ public sealed class CameraManager : MonoBehaviour
 
     private void Awake()
     {
-        if (!HasAllCameras())
+        if (!ValidateGameplayCameras())
         {
-            Debug.LogError("[CameraManager] All three gameplay cameras must be assigned.", this);
+            Debug.LogError(
+                "[CameraManager] Gameplay camera configuration is invalid. " +
+                "Fix the reported slot errors in the Gameplay Cameras list.",
+                this);
+            _hasValidCameras = false;
             enabled = false;
             return;
         }
@@ -209,25 +231,27 @@ public sealed class CameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Assigns the same room boundary to each gameplay camera's independent
-    /// Confiner2D and invalidates every corresponding shape cache.
+    /// Assigns the same room boundary to every gameplay camera that has an
+    /// independent Confiner2D and invalidates each corresponding shape cache.
+    /// Cameras without a Confiner2D are skipped.
     /// </summary>
     public bool SetCameraBounds(Collider2D bounds)
     {
-        if (!TryGetConfiner(explorationCamera, out CinemachineConfiner2D explorationConfiner) ||
-            !TryGetConfiner(verticalCorridorCamera, out CinemachineConfiner2D corridorConfiner) ||
-            !TryGetConfiner(fixedCamera, out CinemachineConfiner2D fixedConfiner))
+        bool assignedBounds = false;
+        for (int i = 0; i < gameplayCameras.Count; i++)
         {
-            Debug.LogError(
-                "[CameraManager] Each gameplay camera must have its own CinemachineConfiner2D.",
-                this);
-            return false;
+            CameraSlot slot = gameplayCameras[i];
+            if (slot == null || slot.camera == null)
+                continue;
+
+            if (!slot.camera.TryGetComponent(out CinemachineConfiner2D confiner))
+                continue;
+
+            AssignBounds(confiner, bounds);
+            assignedBounds = true;
         }
 
-        AssignBounds(explorationConfiner, bounds);
-        AssignBounds(corridorConfiner, bounds);
-        AssignBounds(fixedConfiner, bounds);
-        return true;
+        return assignedBounds;
     }
 
     /// <summary>Applies a room's bounds and requested gameplay camera configuration.</summary>
@@ -271,8 +295,13 @@ public sealed class CameraManager : MonoBehaviour
     public CameraStateSnapshot CaptureState()
     {
         Collider2D bounds = null;
-        if (TryGetConfiner(explorationCamera, out CinemachineConfiner2D confiner))
+        if (TryGetCameraFromSlots(RoomCameraType.Exploration, out CinemachineCamera exploration) &&
+            TryGetConfiner(exploration, out CinemachineConfiner2D confiner))
+        {
             bounds = confiner.BoundingShape2D;
+        }
+
+        TryGetCameraFromSlots(RoomCameraType.Fixed, out CinemachineCamera fixedCamera);
 
         return new CameraStateSnapshot(
             _activeCameraType,
@@ -299,7 +328,7 @@ public sealed class CameraManager : MonoBehaviour
                 snapshot.ActiveCameraRotation);
         }
 
-        if (fixedCamera != null)
+        if (TryGetCameraFromSlots(RoomCameraType.Fixed, out CinemachineCamera fixedCamera))
         {
             fixedCamera.transform.SetPositionAndRotation(
                 snapshot.FixedCameraPosition,
@@ -318,6 +347,9 @@ public sealed class CameraManager : MonoBehaviour
 
     private void PositionFixedCamera(Transform anchor)
     {
+        if (!TryGetCameraFromSlots(RoomCameraType.Fixed, out CinemachineCamera fixedCamera))
+            return;
+
         fixedCamera.transform.SetPositionAndRotation(anchor.position, anchor.rotation);
         fixedCamera.ForceCameraPosition(anchor.position, anchor.rotation);
     }
@@ -327,33 +359,16 @@ public sealed class CameraManager : MonoBehaviour
         if (!TryGetCamera(cameraType, out CinemachineCamera selected))
             return false;
 
-        CinemachineCamera first;
-        CinemachineCamera second;
-        switch (cameraType)
+        foreach (CameraSlot slot in _slots.Values)
         {
-            case RoomCameraType.Exploration:
-                first = verticalCorridorCamera;
-                second = fixedCamera;
-                break;
-            case RoomCameraType.VerticalCorridor:
-                first = explorationCamera;
-                second = fixedCamera;
-                break;
-            case RoomCameraType.HorizontalCorridor:
-                first = explorationCamera;
-                second = verticalCorridorCamera;
-                break;
-            case RoomCameraType.Fixed:
-                first = explorationCamera;
-                second = verticalCorridorCamera;
-                break;
-            default:
-                return false;
+            if (slot == null || slot.camera == null)
+                continue;
+
+            slot.camera.Priority = slot.camera == selected
+                ? ActivePriority
+                : InactivePriority;
         }
 
-        selected.Priority = ActivePriority;
-        first.Priority = SecondaryPriority;
-        second.Priority = TertiaryPriority;
         _activeCameraType = cameraType;
         return true;
     }
@@ -407,7 +422,7 @@ public sealed class CameraManager : MonoBehaviour
 
     private void BeginFixedCameraTransition(Vector3 targetPosition, Quaternion targetRotation)
     {
-        if (fixedCamera == null)
+        if (!TryGetCameraFromSlots(RoomCameraType.Fixed, out CinemachineCamera fixedCamera))
             return;
 
         if (_isFixedCameraTransitionActive &&
@@ -448,7 +463,8 @@ public sealed class CameraManager : MonoBehaviour
         if (!_isFixedCameraTransitionActive)
             return;
 
-        if (fixedCamera == null || _activeCameraType != RoomCameraType.Fixed)
+        if (!TryGetCameraFromSlots(RoomCameraType.Fixed, out CinemachineCamera fixedCamera) ||
+            _activeCameraType != RoomCameraType.Fixed)
         {
             CancelFixedCameraTransition();
             return;
@@ -607,37 +623,92 @@ public sealed class CameraManager : MonoBehaviour
 
     private void PositionFixedCamera(Vector3 position, Quaternion rotation)
     {
+        if (!TryGetCameraFromSlots(RoomCameraType.Fixed, out CinemachineCamera fixedCamera))
+            return;
+
         fixedCamera.transform.SetPositionAndRotation(position, rotation);
         fixedCamera.ForceCameraPosition(position, rotation);
     }
 
-    private bool HasAllCameras()
+    private bool ValidateGameplayCameras()
     {
-        return explorationCamera != null &&
-               verticalCorridorCamera != null &&
-               fixedCamera != null &&
-               horizontalCorridorCamera != null &&
-               explorationCamera != verticalCorridorCamera &&
-               explorationCamera != fixedCamera &&
-               verticalCorridorCamera != fixedCamera &&
-               horizontalCorridorCamera != fixedCamera;
+        _slots.Clear();
+
+        if (gameplayCameras == null)
+            gameplayCameras = new List<CameraSlot>();
+
+        for (int i = 0; i < gameplayCameras.Count; i++)
+        {
+            CameraSlot slot = gameplayCameras[i];
+            if (slot == null)
+            {
+                Debug.LogError($"[CameraManager] Gameplay camera slot {i} is missing.", this);
+                return false;
+            }
+
+            if (slot.camera == null)
+            {
+                Debug.LogError(
+                    $"[CameraManager] Gameplay camera slot {i} ({slot.type}) has no camera assigned.",
+                    this);
+                return false;
+            }
+
+            if (_slots.TryGetValue(slot.type, out CameraSlot existingSlot))
+            {
+                Debug.LogError(
+                    $"[CameraManager] RoomCameraType.{slot.type} is listed more than once " +
+                    $"({existingSlot.camera.name} and {slot.camera.name}). Each type must be assigned exactly one camera.",
+                    this);
+                return false;
+            }
+
+            foreach (CameraSlot otherSlot in _slots.Values)
+            {
+                if (otherSlot.camera != slot.camera)
+                    continue;
+
+                Debug.LogError(
+                    $"[CameraManager] The same camera ({slot.camera.name}) is assigned to both " +
+                    $"{otherSlot.type} and {slot.type}. Each slot requires a distinct camera.",
+                    this);
+                return false;
+            }
+
+            _slots.Add(slot.type, slot);
+        }
+
+        // Room switches and room settings always fall back to Exploration, so
+        // it must be present even though the other camera types are optional.
+        if (!_slots.ContainsKey(RoomCameraType.Exploration))
+        {
+            Debug.LogError(
+                "[CameraManager] RoomCameraType.Exploration must be assigned because it is the fallback camera.",
+                this);
+            return false;
+        }
+
+        return true;
     }
 
     private bool TryGetCamera(RoomCameraType cameraType, out CinemachineCamera camera)
     {
-        camera = cameraType switch
-        {
-            RoomCameraType.Exploration => explorationCamera,
-            RoomCameraType.VerticalCorridor => verticalCorridorCamera,
-            RoomCameraType.HorizontalCorridor => horizontalCorridorCamera,
-            RoomCameraType.Fixed => fixedCamera,
-            _ => null
-        };
-
-        if (camera != null)
+        if (TryGetCameraFromSlots(cameraType, out camera))
             return true;
 
         Debug.LogError($"[CameraManager] No gameplay camera is assigned for {cameraType}.", this);
+        return false;
+    }
+
+    private bool TryGetCameraFromSlots(RoomCameraType cameraType, out CinemachineCamera camera)
+    {
+        if (_slots.TryGetValue(cameraType, out CameraSlot slot) && slot != null)
+        {
+            camera = slot.camera;
+            return camera != null;
+        }
+
+        camera = null;
         return false;
     }
 
@@ -654,4 +725,49 @@ public sealed class CameraManager : MonoBehaviour
         confiner.BoundingShape2D = bounds;
         confiner.InvalidateBoundingShapeCache();
     }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (gameplayCameras == null)
+            gameplayCameras = new List<CameraSlot>();
+
+        // One-time migration from the four legacy serialized fields. Remove this
+        // block (and the legacy fields above) once every scene and prefab has
+        // been migrated and saved.
+        if (gameplayCameras.Count > 0)
+            return;
+
+        if (explorationCamera == null &&
+            verticalCorridorCamera == null &&
+            horizontalCorridorCamera == null &&
+            fixedCamera == null)
+        {
+            return;
+        }
+
+        gameplayCameras.Add(new CameraSlot
+        {
+            type = RoomCameraType.Exploration,
+            camera = explorationCamera
+        });
+        gameplayCameras.Add(new CameraSlot
+        {
+            type = RoomCameraType.VerticalCorridor,
+            camera = verticalCorridorCamera
+        });
+        gameplayCameras.Add(new CameraSlot
+        {
+            type = RoomCameraType.HorizontalCorridor,
+            camera = horizontalCorridorCamera
+        });
+        gameplayCameras.Add(new CameraSlot
+        {
+            type = RoomCameraType.Fixed,
+            camera = fixedCamera
+        });
+
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+#endif
 }

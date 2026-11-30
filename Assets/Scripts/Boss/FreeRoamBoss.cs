@@ -7,7 +7,7 @@ namespace SpearWander.Boss
     /// Single-phase, free-roaming boss that jumps toward/away from the player,
     /// closes long horizontal gaps with a low dash jump, and alternates between
     /// a non-grabbing tongue lunge and suspended spore clouds. Health, weak
-    /// point, knockback, hit feedback and the death sequence are inherited from
+    /// point, knockback, hit feedback and defeat behavior are inherited from
     /// <see cref="Boss"/>.
     /// </summary>
     public class FreeRoamBoss : Boss
@@ -42,7 +42,7 @@ namespace SpearWander.Boss
         /// <summary>
         /// Every trigger owned by the FSM. They are cleared on death so a
         /// trigger queued in the same frame cannot pull the Animator out of
-        /// the Death state on a later update.
+        /// its defeat state on a later update.
         /// </summary>
         private static readonly string[] ActionTriggers =
         {
@@ -698,10 +698,8 @@ namespace SpearWander.Boss
             return damaged;
         }
 
-        protected override void Die()
+        protected override void ResetBehaviourForDefeat()
         {
-            if (isDead) return;
-
             state = State.Idle;
             isAttacking = false;
             jumpExecuteAnimationPending = false;
@@ -715,8 +713,6 @@ namespace SpearWander.Boss
             RestoreHorizontalTongueOrigin();
             DespawnAllSpores();
             ClearActionTriggers();
-
-            base.Die();
         }
 
         #region Player & Ground

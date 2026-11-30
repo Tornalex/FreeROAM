@@ -12,7 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: af7e6d775f11de54d8ca06ad534ecb2b, type: 3}
   m_Name: Boss Data
   m_EditorClassIdentifier: Assembly-CSharp::BossData
-  maxHealth: 40
+  displayName: Frog
+  maxHealth: 50
+  maxFatigue: 35
+  fatiguePerHit: 0
   knockbackForce: {x: 15, y: 10}
   knockbackDuration: 0.1
   weakPointDamageMultiplier: 5
@@ -20,19 +23,5 @@ MonoBehaviour:
   hitSfxType: 1
   deathVfxType: 4
   deathSfxType: 1
-  rotationSpeed: 360
-  moveSpeed: 2
-  chaseDistance: 10
-  meleeAttackRange: 2
-  meleeAttackCooldown: 2
-  meleeDamage: 2
-  meleeKnockbackForce: 15
-  rangedAttackRange: 8
-  rangedAttackCooldown: 3
-  rangedDamage: 1
-  projectilePrefab: {fileID: 0}
-  projectileSpeed: 10
-  antiAirRange: 4
-  antiAirCooldown: 2.5
-  antiAirDamage: 2
-  antiAirVerticalForce: 20
+  sleepVfxType: 4
+  sleepSfxType: 1

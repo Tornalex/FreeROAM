@@ -354,10 +354,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (_currentHealth > 0)
             RefreshEnemyBodyCollisionBypass();
 
-        if (_player.ImpulseSource != null)
-        {
-            _player.ImpulseSource.GenerateImpulse();
-        }
+        CameraShakeManager.Instance?.Shake();
 
         if (_player.Dash.IsDashing)
         {

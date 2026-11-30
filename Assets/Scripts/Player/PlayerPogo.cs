@@ -106,7 +106,7 @@ public class PlayerPogo : MonoBehaviour
             damageable.TakeDamageFromPlayer(_player.CombatStats.pogoDamage, transform.position, transform.position);
         }
 
-        if (_player.ImpulseSource != null) _player.ImpulseSource.GenerateImpulse();
+        CameraShakeManager.Instance?.Shake();
         SFXManager.Instance?.PlaySFX(SFXType.PogoHit);
     }
 }

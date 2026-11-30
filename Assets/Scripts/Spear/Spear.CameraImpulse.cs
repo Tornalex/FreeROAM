@@ -1,9 +1,7 @@
-using Unity.Cinemachine;
 using UnityEngine;
 
 public partial class Spear : MonoBehaviour
 {
-    private CinemachineImpulseSource _cameraImpulseSource;
     private float _lastCameraImpulseTime =
         float.NegativeInfinity;
 
@@ -27,19 +25,9 @@ public partial class Spear : MonoBehaviour
             ? spearConfig.CameraImpulseMinInterval
             : 0.15f;
 
-    /// <summary>
-    /// Caches the impulse source already owned by the player. No impulse
-    /// source is added or created by the spear.
-    /// </summary>
-    private void CacheCameraImpulseSource()
+    private void ResetCameraImpulseCooldown()
     {
-        _cameraImpulseSource =
-            _playerCollider != null
-                ? _playerCollider.GetComponentInParent<CinemachineImpulseSource>()
-                : null;
-
-        _lastCameraImpulseTime =
-            float.NegativeInfinity;
+        _lastCameraImpulseTime = float.NegativeInfinity;
     }
 
     /// <summary>
@@ -86,17 +74,15 @@ public partial class Spear : MonoBehaviour
     }
 
     /// <summary>
-    /// Sends a single impulse through the player's existing source. Only the
-    /// per-event position and velocity are overridden; the shared
-    /// ImpulseDefinition is never modified.
+    /// Routes one positional impact through the central manager. The shared
+    /// ImpulseDefinition is not modified.
     /// </summary>
     private void GenerateCameraImpulse(
         Vector2 hitPoint,
         Vector2 direction,
         float strength)
     {
-        if (_cameraImpulseSource == null ||
-            strength <= 0f)
+        if (strength <= 0f)
         {
             return;
         }
@@ -110,20 +96,15 @@ public partial class Spear : MonoBehaviour
             return;
         }
 
-        _lastCameraImpulseTime =
-            Time.unscaledTime;
+        if (CameraShakeManager.Instance == null ||
+            !CameraShakeManager.Instance.ShakeAtPosition(
+                hitPoint,
+                direction,
+                strength))
+        {
+            return;
+        }
 
-        Vector2 impulseDirection =
-            direction.sqrMagnitude > 0.0001f
-                ? direction.normalized
-                : Vector2.down;
-
-        _cameraImpulseSource.GenerateImpulseAtPositionWithVelocity(
-            hitPoint,
-            new Vector3(
-                impulseDirection.x,
-                impulseDirection.y,
-                0f) *
-            strength);
+        _lastCameraImpulseTime = Time.unscaledTime;
     }
 }

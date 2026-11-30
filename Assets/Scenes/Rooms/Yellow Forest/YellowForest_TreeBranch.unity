@@ -2120,7 +2120,7 @@ PrefabInstance:
     - target: {fileID: 125201590161520330, guid: 8a8a628d417d19b43a0149b49ff4753c, type: 3}
       propertyPath: connection
       value: 
-      objectReference: {fileID: 11400000, guid: 4305979f211d7bc4d9a649c07351561a, type: 2}
+      objectReference: {fileID: 11400000, guid: e6a0159771d0e5f44bf0944bf4f213ae, type: 2}
     - target: {fileID: 125201590161520330, guid: 8a8a628d417d19b43a0149b49ff4753c, type: 3}
       propertyPath: targetDoorID
       value: Right

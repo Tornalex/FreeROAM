@@ -1,5 +1,4 @@
 using UnityEngine;
-using Unity.Cinemachine;
 using System.Collections.Generic;
 using SpearWander.Abilities;
 using Yarn.Unity;
@@ -12,7 +11,6 @@ public class Player : MonoBehaviour
     public Collider2D Collider { get; private set; }
     public SpriteRenderer Sprite { get; private set; }
     public Animator Animator { get; private set; }
-    public CinemachineImpulseSource ImpulseSource { get; private set; }
 
     // --- Scene Services ---
     public DialogueRunner DialogueRunner { get; private set; }
@@ -125,7 +123,6 @@ public class Player : MonoBehaviour
         Collider = GetComponent<Collider2D>();
         Sprite = GetComponentInChildren<SpriteRenderer>();
         Animator = GetComponentInChildren<Animator>();
-        ImpulseSource = GetComponent<CinemachineImpulseSource>();
         DialogueRunner = FindAnyObjectByType<DialogueRunner>();
         GameOverUI = FindAnyObjectByType<GameOverUI>();
 

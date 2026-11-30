@@ -144,7 +144,7 @@ public partial class Spear : MonoBehaviour
         _playerCollider = playerCol;
         _playerTransform = playerCol.transform;
 
-        CacheCameraImpulseSource();
+        ResetCameraImpulseCooldown();
 
         _collider.isTrigger = true;
 

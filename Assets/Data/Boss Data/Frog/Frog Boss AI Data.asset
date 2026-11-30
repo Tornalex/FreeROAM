@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c0f8e4483b34eb5a9b348b34da6ac20, type: 3}
   m_Name: Frog Boss AI Data
   m_EditorClassIdentifier: Assembly-CSharp::BossAIProfile
-  detectionRange: 50
+  detectionRange: 1
   groundLayers:
     serializedVersion: 2
     m_Bits: 1

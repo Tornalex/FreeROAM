@@ -48,10 +48,10 @@ Rigidbody2D:
   m_Simulated: 1
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
-  m_Mass: 1
+  m_Mass: 100
   m_LinearDamping: 0
   m_AngularDamping: 0.05
-  m_GravityScale: 4
+  m_GravityScale: 8
   m_Material: {fileID: 6200000, guid: 7a6ea0a4e1b7de04e833117530fb7e6f, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
@@ -121,7 +121,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567eb43bd041789408ec3421100e5aec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpearImpactCounter
-  requiredHits: 2
+  requiredHits: 1
 --- !u!114 &4766286328996640293
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -136,6 +136,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FallingPlatform
   impactCounter: {fileID: 8726771147872504757}
   hangingGravityScale: 0
+  settleSpeed: 0.3
+  settleTime: 0.1
+  landingShake: 2
+  minShakeImpactSpeed: 10
+  shakeOnlyWhenVisible: 1
 --- !u!212 &8456272796396013171
 SpriteRenderer:
   serializedVersion: 2
