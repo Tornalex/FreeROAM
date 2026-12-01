@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomDefinition
   roomId: room_790ca8a191754aa59356ba7c421f3cd7
   displayName: BaseRoom 3
-  sceneName: BaseRoom 3
+  sceneName: YellowForest_Bouncer_3
   sceneGuid: ea0da612e75760f4099eb573273055e5
   area: {fileID: 11400000, guid: d1d1d6045e4ae724cb4f87e9e59e0751, type: 2}

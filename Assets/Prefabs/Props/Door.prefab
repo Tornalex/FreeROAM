@@ -49,8 +49,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomTransition
   doorID: 
   _spawnPoint: {fileID: 1297931710014824854}
+  doorId: 
   targetSceneName: 
   targetDoorID: 
+  connection: {fileID: 0}
+  activationMode: 0
 --- !u!50 &5018441523696809105
 Rigidbody2D:
   serializedVersion: 5
@@ -122,7 +125,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 4}
+  m_Size: {x: 1, y: 5}
   m_EdgeRadius: 0
 --- !u!1 &5327944053775264675
 GameObject:
