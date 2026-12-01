@@ -91172,6 +91172,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1662187223}
   - component: {fileID: 1662187222}
+  - component: {fileID: 1662187224}
   m_Layer: 0
   m_Name: Background Plant 2
   m_TagString: Untagged
@@ -91253,6 +91254,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 712734133}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1662187224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1662187221}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1df21630d1ffbf6439db9c049fdaae7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteBlur
+  enableBlur: 1
+  blurAmount: 4
+  blurQuality: 2
+  blurShader: {fileID: 4800000, guid: c229426b424e8224f8f8a0bdd97bfad8, type: 3}
+  kernelShader: {fileID: 4800000, guid: 2c9c3f3fb7dfd634793cdabd89b9e26f, type: 3}
 --- !u!1 &1663558737
 GameObject:
   m_ObjectHideFlags: 0
@@ -91718,6 +91736,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1671721708}
   - component: {fileID: 1671721707}
+  - component: {fileID: 1671721709}
   m_Layer: 0
   m_Name: Background Plant 2 (1)
   m_TagString: Untagged
@@ -91799,6 +91818,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 712734133}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 16.11}
+--- !u!114 &1671721709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1671721706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1df21630d1ffbf6439db9c049fdaae7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteBlur
+  enableBlur: 1
+  blurAmount: 4
+  blurQuality: 2
+  blurShader: {fileID: 4800000, guid: c229426b424e8224f8f8a0bdd97bfad8, type: 3}
+  kernelShader: {fileID: 4800000, guid: 2c9c3f3fb7dfd634793cdabd89b9e26f, type: 3}
 --- !u!1 &1674554559
 GameObject:
   m_ObjectHideFlags: 0
