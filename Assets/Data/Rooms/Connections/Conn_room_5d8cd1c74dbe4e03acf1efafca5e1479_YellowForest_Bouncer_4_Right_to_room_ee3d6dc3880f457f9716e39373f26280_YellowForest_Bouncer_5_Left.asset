@@ -10,10 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dfadc39d44d40644c95aa1824a2bc948, type: 3}
-  m_Name: Conn_room_79c3ecd5e9d4434a8a630e8283c5f1fb_YellowForest_TreeBranch_TopLeft_to_room_3d855db3e83943078a73c53602ba9b2d_YellowForest_Arena_Left
+  m_Name: Conn_room_5d8cd1c74dbe4e03acf1efafca5e1479_YellowForest_Bouncer_4_Right_to_room_ee3d6dc3880f457f9716e39373f26280_YellowForest_Bouncer_5_Left
   m_EditorClassIdentifier: Assembly-CSharp::RoomConnection
-  endpointARoomId: room_79c3ecd5e9d4434a8a630e8283c5f1fb
-  endpointADoorId: YellowForest_TreeBranch_TopLeft
-  endpointBRoomId: room_3d855db3e83943078a73c53602ba9b2d
-  endpointBDoorId: YellowForest_Arena_Left
+  endpointARoomId: room_5d8cd1c74dbe4e03acf1efafca5e1479
+  endpointADoorId: YellowForest_Bouncer_4_Right
+  endpointBRoomId: room_ee3d6dc3880f457f9716e39373f26280
+  endpointBDoorId: YellowForest_Bouncer_5_Left
   direction: 0
