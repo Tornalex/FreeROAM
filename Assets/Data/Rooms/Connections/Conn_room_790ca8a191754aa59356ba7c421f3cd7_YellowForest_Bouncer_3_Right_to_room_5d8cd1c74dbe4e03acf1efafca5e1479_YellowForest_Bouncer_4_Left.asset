@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfadc39d44d40644c95aa1824a2bc948, type: 3}
+  m_Name: Conn_room_790ca8a191754aa59356ba7c421f3cd7_YellowForest_Bouncer_3_Right_to_room_5d8cd1c74dbe4e03acf1efafca5e1479_YellowForest_Bouncer_4_Left
+  m_EditorClassIdentifier: Assembly-CSharp::RoomConnection
+  endpointARoomId: room_790ca8a191754aa59356ba7c421f3cd7
+  endpointADoorId: YellowForest_Bouncer_3_Right
+  endpointBRoomId: room_5d8cd1c74dbe4e03acf1efafca5e1479
+  endpointBDoorId: YellowForest_Bouncer_4_Left
+  direction: 0
