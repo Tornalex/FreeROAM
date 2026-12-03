@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: feaa3d03a070e574d95e18eb877f30a6, type: 3}
+  m_Name: YellowForest_Bouncer_7_7869b778
+  m_EditorClassIdentifier: Assembly-CSharp::RoomDefinition
+  roomId: room_0461514975384d63b0c20c06055c0174
+  displayName: YellowForest_Bouncer_7
+  sceneName: YellowForest_Bouncer_7
+  sceneGuid: 7869b77804b63f14c8b9e7a59065b084
+  area: {fileID: 0}

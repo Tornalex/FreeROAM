@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: RuntimeRoomCatalog
   m_EditorClassIdentifier: Assembly-CSharp::RuntimeRoomCatalog
   entries:
+  - roomDefinition: {fileID: 11400000, guid: b16b13e3383689146a9f2f427a0d5386, type: 2}
+    scenePath: Assets/Scenes/Rooms/Yellow Forest/YellowForest_Bouncer_7.unity
   - roomDefinition: {fileID: 11400000, guid: 698cdff8129e90340a971f877a85c541, type: 2}
     scenePath: Assets/Scenes/Rooms/Re-Entry Module/Re-EntryModule_WakeRoom.unity
   - roomDefinition: {fileID: 11400000, guid: 261db4d2e939def4c9a85eb4838c1416, type: 2}
@@ -39,6 +41,8 @@ MonoBehaviour:
     scenePath: Assets/Scenes/Rooms/Yellow Forest/YellowForest_ToMOTHER 1.unity
   - roomDefinition: {fileID: 11400000, guid: 2d585ca315e48fa468f8b63816c7d544, type: 2}
     scenePath: Assets/Scenes/Rooms/Yellow Forest/YellowForest_Bouncer_1.unity
+  - roomDefinition: {fileID: 11400000, guid: cb70062c1e58911449d7708b2558c482, type: 2}
+    scenePath: Assets/Scenes/Rooms/Yellow Forest/YellowForest_Bouncer_8.unity
   - roomDefinition: {fileID: 11400000, guid: c95defe964bcda94e92594bb3a7180be, type: 2}
     scenePath: Assets/Scenes/Rooms/Yellow Forest/YellowForest_Bouncer_5.unity
   - roomDefinition: {fileID: 11400000, guid: 16921dfe2b3dd1e4888a318c3722d6bc, type: 2}
