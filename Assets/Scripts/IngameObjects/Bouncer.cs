@@ -16,6 +16,8 @@ public class Bouncer : MonoBehaviour, IBounceable
 
     public void OnPogoBounce()
     {
-        //(SFX and VFX)
+        Animator animator = GetComponent<Animator>();
+        animator.SetTrigger("Opening");
+        SFXManager.Instance?.PlaySFX(SFXType.OmbrellaOpening);
     }
 }

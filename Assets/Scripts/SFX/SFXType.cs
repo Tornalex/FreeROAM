@@ -6,4 +6,6 @@ public enum SFXType
     WindBlowing,
     FreeROAMTheme,
     NineSols_Theme,
+    OmbrellaClosing,
+    OmbrellaOpening,
 }
