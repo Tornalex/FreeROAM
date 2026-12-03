@@ -91172,6 +91172,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1662187223}
   - component: {fileID: 1662187222}
+  - component: {fileID: 1662187224}
   m_Layer: 0
   m_Name: Background Plant 2
   m_TagString: Untagged
@@ -91253,6 +91254,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 712734133}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1662187224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1662187221}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1df21630d1ffbf6439db9c049fdaae7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteBlur
+  enableBlur: 1
+  blurAmount: 4
+  blurQuality: 2
+  blurShader: {fileID: 4800000, guid: c229426b424e8224f8f8a0bdd97bfad8, type: 3}
+  kernelShader: {fileID: 4800000, guid: 2c9c3f3fb7dfd634793cdabd89b9e26f, type: 3}
 --- !u!1 &1663558737
 GameObject:
   m_ObjectHideFlags: 0
@@ -91718,6 +91736,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1671721708}
   - component: {fileID: 1671721707}
+  - component: {fileID: 1671721709}
   m_Layer: 0
   m_Name: Background Plant 2 (1)
   m_TagString: Untagged
@@ -91799,6 +91818,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 712734133}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 16.11}
+--- !u!114 &1671721709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1671721706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1df21630d1ffbf6439db9c049fdaae7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteBlur
+  enableBlur: 1
+  blurAmount: 4
+  blurQuality: 2
+  blurShader: {fileID: 4800000, guid: c229426b424e8224f8f8a0bdd97bfad8, type: 3}
+  kernelShader: {fileID: 4800000, guid: 2c9c3f3fb7dfd634793cdabd89b9e26f, type: 3}
 --- !u!1 &1674554559
 GameObject:
   m_ObjectHideFlags: 0
@@ -99688,7 +99724,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 6b219bfa8d092584092473997182fe6f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b268ab31939c21149b3c7359ee296807, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -100563,6 +100599,8 @@ GameObject:
   - component: {fileID: 1958309109}
   - component: {fileID: 1958309108}
   - component: {fileID: 1958309107}
+  - component: {fileID: 1958309111}
+  - component: {fileID: 1958309110}
   m_Layer: 0
   m_Name: Fungus Top with glow
   m_TagString: Untagged
@@ -100690,6 +100728,53 @@ Transform:
   m_Children: []
   m_Father: {fileID: 712734133}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1958309110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1958309106}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d67c6f4fa924ad88a63971d880a0cc1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SuspendedPlatformReaction
+  sinkDepthScreenPixels: 3
+  overshootScreenPixels: 1
+  springFrequencyHz: 3
+  dampingRatio: 0.5
+  referenceCamera: {fileID: 0}
+  fallbackWorldUnitsPerScreenPixel: 0.023
+  topContactTolerance: 0.1
+  minimumTopNormalY: 0.65
+--- !u!50 &1958309111
+Rigidbody2D:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1958309106}
+  m_BodyType: 0
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 0
 --- !u!1 &1961343737
 GameObject:
   m_ObjectHideFlags: 0
