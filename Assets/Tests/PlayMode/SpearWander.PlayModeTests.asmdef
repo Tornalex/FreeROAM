@@ -1,5 +1,8 @@
 {
     "name": "SpearWander.PlayModeTests",
+    "references": [
+        "Unity.InputSystem"
+    ],
     "optionalUnityReferences": [
         "TestAssemblies"
     ]

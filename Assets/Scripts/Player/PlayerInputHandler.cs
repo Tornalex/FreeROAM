@@ -18,6 +18,7 @@ public class PlayerInputHandler : MonoBehaviour
     public bool HealTriggered { get; private set; }
     public bool DashTriggered { get; private set; }
     public bool FireTriggered { get; private set; }
+    public bool SpearModeSwitchTriggered { get; private set; }
     public bool MouseFirePressed { get; private set; }
     public bool MouseFireHeld { get; private set; }
     public bool MouseFireReleased { get; private set; }
@@ -27,6 +28,7 @@ public class PlayerInputHandler : MonoBehaviour
     public bool DownInputHeld => MoveInput.y < -0.5f;
 
     private PlayerInputActions _actions;
+    private InputAction _spearModeSwitchAction;
     private ButtonControl _mouseFireHoldControl;
     private Player _player;
 
@@ -36,6 +38,7 @@ public class PlayerInputHandler : MonoBehaviour
     void Awake()
     {
         _actions = new PlayerInputActions();
+        _spearModeSwitchAction = _actions.FindAction("SwitchSpearMode");
         _player = GetComponent<Player>();
     }
 
@@ -69,6 +72,7 @@ public class PlayerInputHandler : MonoBehaviour
         HealTriggered = false;
         DashTriggered = false;
         FireTriggered = false;
+        SpearModeSwitchTriggered = false;
         MouseFirePressed = false;
         MouseFireHeld = false;
         MouseFireReleased = false;
@@ -145,6 +149,10 @@ public class PlayerInputHandler : MonoBehaviour
             HealTriggered =
                 _actions.Player.Heal.WasPerformedThisFrame();
 
+            SpearModeSwitchTriggered =
+                _spearModeSwitchAction != null &&
+                _spearModeSwitchAction.WasPressedThisFrame();
+
             // ---------------------------------------------------------
             // FIRE DEVICE
             // ---------------------------------------------------------
@@ -204,6 +212,29 @@ public class PlayerInputHandler : MonoBehaviour
         }
 
         ApplyHealingActionLock();
+        ProcessSpearModeSwitch();
+    }
+
+    private void ProcessSpearModeSwitch()
+    {
+        if (!SpearModeSwitchTriggered ||
+            _player == null ||
+            _player.Combat == null ||
+            !_player.Combat.isActiveAndEnabled ||
+            !_player.Combat.TryToggleEquippedSpearMode())
+        {
+            return;
+        }
+
+        // The switch is an atomic action. Consume same-frame attack inputs so
+        // a simultaneous press cannot start a throw, dash or pogo attack.
+        FireTriggered = false;
+        DashTriggered = false;
+        DownTriggered = false;
+        MouseFirePressed = false;
+        MouseFireHeld = false;
+        MouseFireReleased = false;
+        MoveInput = new Vector2(MoveInput.x, 0f);
     }
 
     private void ApplyHealingActionLock()
@@ -244,6 +275,7 @@ public class PlayerInputHandler : MonoBehaviour
         HealTriggered = false;
         DashTriggered = false;
         FireTriggered = false;
+        SpearModeSwitchTriggered = false;
         RecallTriggered = false;
         DownTriggered = false;
         MouseFirePressed = false;

@@ -22,12 +22,44 @@ public class PlayerCombat : MonoBehaviour
     private Spear _currentSpear;
     private Camera _mainCam;
     private Vector2 _aimDirection = Vector2.right;
+    // Player-owned equipped mode; a launched spear receives a snapshot in Fire().
+    private SpearMode _equippedSpearMode = SpearMode.Lethal;
 
     public bool HasSpear =>
         _currentSpear == null &&
         !_isSpearReturning;
 
     public Spear CurrentSpear => _currentSpear;
+    public SpearMode EquippedSpearMode => _equippedSpearMode;
+
+    /// <summary>
+    /// Atomically switches the player's equipped spear mode when the spear is
+    /// available and no conflicting combat/movement action is active.
+    /// </summary>
+    public bool TryToggleEquippedSpearMode()
+    {
+        if (!isActiveAndEnabled ||
+            _player == null ||
+            !_player.CanAct ||
+            !HasSpear ||
+            _isMouseAiming ||
+            _player.Input == null ||
+            _player.Input.DownInputHeld ||
+            (_player.Dash != null && _player.Dash.IsDashing) ||
+            (_player.Pogo != null && _player.Pogo.IsPlunging) ||
+            (_player.RopeClimb != null && _player.RopeClimb.IsClimbing) ||
+            (_player.Knockback != null && _player.Knockback.IsKnockedBack))
+        {
+            return false;
+        }
+
+        _equippedSpearMode =
+            _equippedSpearMode == SpearMode.Lethal
+                ? SpearMode.Soporific
+                : SpearMode.Lethal;
+
+        return true;
+    }
 
     public SpearUIState CurrentSpearUIState
     {
@@ -301,7 +333,8 @@ public class PlayerCombat : MonoBehaviour
         _currentSpear.Initialize(
             _player.Collider,
             _player.RopeClimb != null && _player.RopeClimb.enabled,
-            _player.RopeStats.ropeLength
+            _player.RopeStats.ropeLength,
+            _equippedSpearMode
         );
 
         Rigidbody2D spearRb = s.GetComponent<Rigidbody2D>();

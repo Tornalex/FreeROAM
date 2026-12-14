@@ -52,6 +52,12 @@ public partial class Spear : MonoBehaviour
     private List<IDamageable> _enemiesHitDuringThrow =
         new List<IDamageable>();
 
+    private readonly HashSet<ISpearFatigueReceiver> _fatigueReceiversHitDuringReturn =
+        new HashSet<ISpearFatigueReceiver>();
+
+    private readonly HashSet<ISpearFatigueReceiver> _fatigueReceiversHitDuringThrow =
+        new HashSet<ISpearFatigueReceiver>();
+
     private readonly HashSet<ISpearImpactReceiver> _impactReceiversHitDuringThrow =
         new HashSet<ISpearImpactReceiver>();
 
@@ -59,6 +65,8 @@ public partial class Spear : MonoBehaviour
     {
         _enemiesHitDuringThrow.Clear();
         _enemiesHitDuringReturn.Clear();
+        _fatigueReceiversHitDuringThrow.Clear();
+        _fatigueReceiversHitDuringReturn.Clear();
     }
 
     private void InitializeCombatState()
@@ -107,6 +115,37 @@ private void ProcessHit(
 
     if (other.CompareTag(directionChangerTag))
         return;
+
+    if (Mode == SpearMode.Soporific)
+    {
+        ISpearFatigueReceiver fatigueReceiver =
+            other.GetComponentInParent<ISpearFatigueReceiver>();
+
+        if (fatigueReceiver != null)
+        {
+            bool shouldBounce =
+                ProcessSoporificFatigueHit(fatigueReceiver, hitPoint);
+
+            if (shouldBounce &&
+                (currentState == SpearState.Flying ||
+                 currentState == SpearState.BouncedOff))
+            {
+                BounceOffEnemy();
+            }
+
+            return;
+        }
+
+        // A soporific impact must not fall through to health damage or generic
+        // impact receivers. Unrelated solid surfaces can still embed the spear.
+        if (other.GetComponentInParent<IDamageable>() != null ||
+            ((currentState == SpearState.Flying ||
+              currentState == SpearState.BouncedOff) &&
+             other.GetComponentInParent<ISpearImpactReceiver>() != null))
+        {
+            return;
+        }
+    }
 
     IDamageable damageable = null;
     ISpearImpactReceiver impactReceiver = null;
@@ -381,6 +420,13 @@ private void ProcessHit(
         IDamageable damageable,
         Vector2 hitPoint)
     {
+        if (Mode == SpearMode.Soporific)
+        {
+            return ProcessSoporificFatigueHit(
+                damageable as ISpearFatigueReceiver,
+                hitPoint);
+        }
+
         if (currentState == SpearState.Returning)
         {
             if (_enemiesHitDuringReturn.Contains(damageable))
@@ -421,6 +467,37 @@ private void ProcessHit(
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Dispatches one configured soporific hit and deduplicates it separately
+    /// from health damage. The receiver owns fatigue-per-hit tuning, so the
+    /// spear reports one hit rather than passing the lethal damage values.
+    /// </summary>
+    private bool ProcessSoporificFatigueHit(
+        ISpearFatigueReceiver receiver,
+        Vector2 hitPoint)
+    {
+        if (receiver == null)
+            return false;
+
+        bool isReturning = currentState == SpearState.Returning;
+        HashSet<ISpearFatigueReceiver> hitSet =
+            isReturning
+                ? _fatigueReceiversHitDuringReturn
+                : _fatigueReceiversHitDuringThrow;
+
+        if (!hitSet.Add(receiver))
+            return false;
+
+        receiver.ApplySpearFatigue(
+            1,
+            hitPoint,
+            transform.position);
+
+        // Returning hits never bounce; flight impacts still bounce even if a
+        // sleeping receiver correctly rejects additional fatigue.
+        return !isReturning;
     }
 
     /// <summary>

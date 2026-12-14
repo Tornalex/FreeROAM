@@ -156,6 +156,207 @@ namespace SpearWander.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator WalkingEnemyFatigueRegeneratesAfterConfiguredDelayAndClamps()
+        {
+            ScriptableObject data = CreateEnemyData(
+                maxHealth: 5,
+                speed: 0f,
+                maxFatigue: 10,
+                fatiguePerSoporificHit: 3,
+                fatigueRegenDelay: 0.1f,
+                fatigueRegenPerSecond: 10f);
+            ScriptableObject profile = CreateProfile(WalkingProfileType);
+            GameObject enemyObject = null;
+
+            try
+            {
+                enemyObject = CreateEnemyObject(
+                    WalkingEnemyType,
+                    data,
+                    profile,
+                    "Phase2FatigueRecovery");
+                enemyObject.GetComponent<Rigidbody2D>().gravityScale = 0f;
+                enemyObject.SetActive(true);
+                yield return null;
+
+                Component enemy = enemyObject.GetComponent(ResolveRuntimeType(WalkingEnemyType));
+                Assert.That(GetFatigue(enemy), Is.EqualTo(10f));
+
+                Assert.That(ApplyFatigue(enemy, 1), Is.True);
+                Assert.That(GetFatigue(enemy), Is.EqualTo(7f));
+
+                yield return new WaitForFixedUpdate();
+                Assert.That(
+                    GetFatigue(enemy),
+                    Is.EqualTo(7f),
+                    "Fatigue regenerated before the configured delay elapsed.");
+
+                for (int i = 0; i < 10; i++)
+                    yield return new WaitForFixedUpdate();
+
+                Assert.That(
+                    GetFatigue(enemy),
+                    Is.GreaterThan(7f),
+                    "Fatigue did not begin regenerating after the delay.");
+                Assert.That(
+                    GetFatigue(enemy),
+                    Is.LessThan(10f),
+                    "Fatigue regeneration advanced farther than the elapsed time allowed.");
+
+                for (int i = 0; i < 30; i++)
+                    yield return new WaitForFixedUpdate();
+
+                Assert.That(
+                    GetFatigue(enemy),
+                    Is.EqualTo(10f),
+                    "Regeneration did not clamp fatigue to maxFatigue.");
+            }
+            finally
+            {
+                DestroyObject(enemyObject);
+                DestroyObject(profile);
+                DestroyObject(data);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SleepingWalkingEnemyStaysAliveIgnoresFatigueAndContactAndCanBeKilled()
+        {
+            const string stableIdentity = "phase2-sleeping-walking-enemy";
+            ScriptableObject data = CreateEnemyData(
+                maxHealth: 5,
+                speed: 3f,
+                maxFatigue: 4,
+                fatiguePerSoporificHit: 2,
+                fatigueRegenDelay: 0f,
+                fatigueRegenPerSecond: 100f);
+            ScriptableObject profile = CreateProfile(WalkingProfileType);
+            GameObject enemyObject = null;
+
+            try
+            {
+                enemyObject = CreateEnemyObject(
+                    WalkingEnemyType,
+                    data,
+                    profile,
+                    "Phase2SleepingEnemy");
+                enemyObject.GetComponent<Rigidbody2D>().gravityScale = 0f;
+                BoxCollider2D bodyCollider = enemyObject.AddComponent<BoxCollider2D>();
+                ReflectionTestUtilities.SetInstanceField(
+                    enemyObject.GetComponent(ResolveRuntimeType(WalkingEnemyType)),
+                    "stableIdentity",
+                    stableIdentity);
+
+                enemyObject.SetActive(true);
+                yield return null;
+
+                Component enemy = enemyObject.GetComponent(ResolveRuntimeType(WalkingEnemyType));
+                Rigidbody2D body = enemyObject.GetComponent<Rigidbody2D>();
+                Type fatigueReceiverType = ResolveRuntimeType("ISpearFatigueReceiver");
+
+                Assert.That(
+                    fatigueReceiverType.IsAssignableFrom(enemy.GetType()),
+                    Is.True,
+                    "BaseEnemy does not expose the fatigue receiver contract.");
+
+                Assert.That(GetFatigue(enemy), Is.EqualTo(4f));
+                Assert.That(ApplyFatigue(enemy, 1), Is.True);
+                Assert.That(GetFatigue(enemy), Is.EqualTo(2f));
+                Assert.That(GetHealth(enemy), Is.EqualTo(5));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(enemy, "IsSleeping"),
+                    Is.False);
+
+                Assert.That(ApplyFatigue(enemy, 1), Is.True);
+                Assert.That(GetFatigue(enemy), Is.EqualTo(0f));
+                Assert.That(GetHealth(enemy), Is.EqualTo(5));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(enemy, "IsSleeping"),
+                    Is.True,
+                    "The enemy did not enter Sleeping at zero fatigue.");
+                Assert.That(
+                    ReflectionTestUtilities.GetInstanceField<bool>(enemy, "isDead"),
+                    Is.False,
+                    "Sleeping incorrectly set the death flag.");
+                Assert.That(enemyObject.activeInHierarchy, Is.True);
+                Assert.That(bodyCollider.enabled, Is.True);
+                Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
+
+                string trackingKey = ReflectionTestUtilities.GetInstanceField<string>(
+                    enemy,
+                    "roomTrackingKey");
+                Type deadTracker = ResolveRuntimeType("SpearWander.Abilities.DeadEnemyTracker");
+                Assert.That(
+                    ReflectionTestUtilities.InvokeStatic<bool>(
+                        deadTracker,
+                        "IsDead",
+                        trackingKey,
+                        stableIdentity),
+                    Is.False,
+                    "Sleeping registered the enemy with DeadEnemyTracker.");
+
+                Assert.That(
+                    ApplyFatigue(enemy, 1),
+                    Is.False,
+                    "A sleeping enemy accepted additional fatigue.");
+                Assert.That(GetFatigue(enemy), Is.EqualTo(0f));
+
+                Type playerHealthType = ResolveRuntimeType("PlayerHealth");
+                Assert.That(
+                    ReflectionTestUtilities.InvokeStatic<bool>(
+                        playerHealthType,
+                        "IsEnemyBodyCollider",
+                        bodyCollider),
+                    Is.False,
+                    "PlayerHealth still treats a sleeping enemy body as contact damage.");
+
+                Vector3 sleepPosition = enemyObject.transform.position;
+                for (int i = 0; i < 2; i++)
+                    yield return new WaitForFixedUpdate();
+
+                Assert.That(
+                    enemyObject.transform.position.x,
+                    Is.EqualTo(sleepPosition.x).Within(0.0001f),
+                    "WalkingEnemy continued moving horizontally while asleep.");
+                Assert.That(body.linearVelocity.x, Is.EqualTo(0f).Within(0.0001f));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(enemy, "IsSleeping"),
+                    Is.True,
+                    "The sleeping enemy woke without an explicit wake-up action.");
+
+                bool lethalDamageApplied = ReflectionTestUtilities.InvokeInstance<bool>(
+                    enemy,
+                    "TakeDamage",
+                    5,
+                    Vector2.zero,
+                    Vector2.left);
+                Assert.That(lethalDamageApplied, Is.True);
+                Assert.That(
+                    ReflectionTestUtilities.GetInstanceField<bool>(enemy, "isDead"),
+                    Is.True,
+                    "Lethal health damage did not use the existing death path.");
+
+                yield return null;
+
+                Assert.That(enemyObject == null, Is.True);
+                Assert.That(
+                    ReflectionTestUtilities.InvokeStatic<bool>(
+                        deadTracker,
+                        "IsDead",
+                        trackingKey,
+                        stableIdentity),
+                    Is.True,
+                    "Lethal damage did not register the existing persistent death.");
+            }
+            finally
+            {
+                DestroyObject(enemyObject);
+                DestroyObject(profile);
+                DestroyObject(data);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FlyingEnemyStunUsesProfileTuning()
         {
             const int maxHealth = 3;
@@ -312,12 +513,28 @@ namespace SpearWander.PlayModeTests
             return gameObject;
         }
 
-        private static ScriptableObject CreateEnemyData(int maxHealth, float speed)
+        private static ScriptableObject CreateEnemyData(
+            int maxHealth,
+            float speed,
+            int maxFatigue = 20,
+            int fatiguePerSoporificHit = 1,
+            float fatigueRegenDelay = 2f,
+            float fatigueRegenPerSecond = 1f)
         {
             Type dataType = ResolveRuntimeType(EnemyDataType);
             ScriptableObject data = ScriptableObject.CreateInstance(dataType);
             ReflectionTestUtilities.SetInstanceField(data, "maxHealth", maxHealth);
             ReflectionTestUtilities.SetInstanceField(data, "speed", speed);
+            ReflectionTestUtilities.SetInstanceField(data, "maxFatigue", maxFatigue);
+            ReflectionTestUtilities.SetInstanceField(
+                data,
+                "fatiguePerSoporificHit",
+                fatiguePerSoporificHit);
+            ReflectionTestUtilities.SetInstanceField(data, "fatigueRegenDelay", fatigueRegenDelay);
+            ReflectionTestUtilities.SetInstanceField(
+                data,
+                "fatigueRegenPerSecond",
+                fatigueRegenPerSecond);
             return data;
         }
 
@@ -330,6 +547,21 @@ namespace SpearWander.PlayModeTests
         private static int GetHealth(Component enemy)
         {
             return ReflectionTestUtilities.GetInstanceField<int>(enemy, "currentHealth");
+        }
+
+        private static float GetFatigue(Component enemy)
+        {
+            return ReflectionTestUtilities.GetInstanceField<float>(enemy, "currentFatigue");
+        }
+
+        private static bool ApplyFatigue(Component enemy, int hitCount)
+        {
+            return ReflectionTestUtilities.InvokeInstance<bool>(
+                enemy,
+                "ApplySpearFatigue",
+                hitCount,
+                Vector2.zero,
+                Vector2.left);
         }
 
         private static object GetSpearState(Component spear, string stateName)

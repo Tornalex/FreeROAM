@@ -65,6 +65,8 @@ public class WalkingEnemy : BaseEnemy, IPlayerDamageReceiver
             ? aiProfile.GroundCheckForwardOffset
             : DefaultGroundCheckForwardOffset;
 
+    protected override bool CanReceiveSoporificFatigue => true;
+
     protected override void Awake()
     {
         base.Awake();
@@ -84,7 +86,7 @@ public class WalkingEnemy : BaseEnemy, IPlayerDamageReceiver
     {
         bool damageApplied = TakeDamage(damage, hitPoint, damageSourcePosition);
 
-        if (damageApplied && !isDead)
+        if (damageApplied && !isDead && !IsSleeping)
             TryAcquirePlayerFromDamage();
 
         return damageApplied;
@@ -123,6 +125,14 @@ public class WalkingEnemy : BaseEnemy, IPlayerDamageReceiver
 
     void FixedUpdate()
     {
+        TickFatigueRegeneration();
+
+        if (IsSleeping)
+        {
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
         if (isDead || (knockback != null && knockback.IsKnockedBack) || enemyData == null) return;
 
         if (state == AIState.Chase)

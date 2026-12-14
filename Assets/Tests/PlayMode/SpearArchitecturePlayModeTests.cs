@@ -13,9 +13,11 @@ namespace SpearWander.PlayModeTests
     public class SpearArchitecturePlayModeTests : PlayModeTestBase
     {
         private const string SpearTypeName = "Spear";
+        private const string SpearModeTypeName = "SpearMode";
         private const string SpearConfigTypeName = "SpearConfig";
         private const string SpearPredictorTypeName = "SpearTrajectoryPredictor";
         private const string SpearTipTypeName = "SpearTip";
+        private const string HitStopManagerTypeName = "HitStopManager";
         private const string RopeTypeName = "Rope";
         private const string BossTypeName = "SpearWander.Boss.Boss";
         private const string BossDataTypeName = "BossData";
@@ -200,6 +202,7 @@ namespace SpearWander.PlayModeTests
                 enemyData,
                 enemyProfile,
                 new Vector3(11005f, 0f, 0f));
+            GameObject hitStopObject = CreateHitStopManager();
 
             try
             {
@@ -226,14 +229,321 @@ namespace SpearWander.PlayModeTests
                     "The flying spear did not deliver impact damage to WalkingEnemy.");
                 Assert.IsTrue(
                     ReflectionTestUtilities.GetProperty<bool>(spear, "HasHitEnemy"));
+                Component hitStop = hitStopObject.GetComponent(
+                    ResolveRuntimeType(HitStopManagerTypeName));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(hitStop, "IsActive"),
+                    Is.True,
+                    "Confirmed lethal damage no longer requests hit stop.");
+
+                yield return null;
+            }
+            finally
+            {
+                DestroyObject(hitStopObject);
+                Time.timeScale = 1f;
+                DestroyObject(config);
+                DestroyObject(enemyData);
+                DestroyObject(enemyProfile);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SoporificModeAppliesConfiguredFatigueOnceWithoutHealthOrDamageFeedback()
+        {
+            ScriptableObject config = CreateConfig();
+            ScriptableObject enemyData = CreateEnemyData(
+                maxHealth: 5,
+                maxFatigue: 10,
+                fatiguePerSoporificHit: 3);
+            ScriptableObject enemyProfile = ScriptableObject.CreateInstance(
+                ResolveRuntimeType(WalkingProfileTypeName));
+            GameObject playerObject = CreatePlayerProxy(new Vector3(13000f, 0f, 0f));
+            GameObject spearObject = CreateSpearObject(
+                config,
+                new Vector3(13000f, 3f, 0f),
+                includeTip: true);
+            GameObject enemyObject = CreateWalkingEnemy(
+                enemyData,
+                enemyProfile,
+                new Vector3(13002f, 0f, 0f));
+            GameObject hitStopObject = CreateHitStopManager();
+
+            try
+            {
+                Component spear = spearObject.GetComponent(ResolveRuntimeType(SpearTypeName));
+                Component enemy = enemyObject.GetComponent(
+                    ResolveRuntimeType(WalkingEnemyTypeName));
+                Collider2D playerCollider = playerObject.GetComponent<Collider2D>();
+                Collider2D enemyCollider = enemyObject.GetComponent<Collider2D>();
+                InitializeSpear(spear, playerCollider, "Soporific");
+                ReflectionTestUtilities.InvokeInstance(spear, "SetDamage", 99, 99);
+
+                // SpearTip's callback and the tunneling path both converge on ProcessHit.
+                ReflectionTestUtilities.InvokeInstance(spear, "OnTipHit", enemyCollider);
+                Assert.That(GetFatigue(enemy), Is.EqualTo(7f));
+                Assert.That(GetHealth(enemy), Is.EqualTo(5));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(spear, "HasHitEnemy"),
+                    Is.False,
+                    "Soporific contact was recorded as confirmed health damage.");
+
+                ReflectionTestUtilities.InvokeInstance(
+                    spear,
+                    "ProcessHit",
+                    enemyCollider,
+                    Vector2.zero,
+                    Vector2.up,
+                    true,
+                    Vector2.right);
+                Assert.That(
+                    GetFatigue(enemy),
+                    Is.EqualTo(7f),
+                    "The second collision route applied duplicate fatigue.");
+                Assert.That(GetHealth(enemy), Is.EqualTo(5));
+
+                Component hitStop = hitStopObject.GetComponent(
+                    ResolveRuntimeType(HitStopManagerTypeName));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(hitStop, "IsActive"),
+                    Is.False,
+                    "Soporific contact incorrectly requested damage hit stop.");
+                Assert.That(Time.timeScale, Is.EqualTo(1f));
+
+                ReflectionTestUtilities.InvokeInstance(
+                    spear,
+                    "StartReturn",
+                    playerObject.transform);
+                bool returnContinues = ReflectionTestUtilities.InvokeInstance<bool>(
+                    spear,
+                    "ProcessDamageableHit",
+                    enemy,
+                    Vector2.zero);
+                Assert.That(returnContinues, Is.False);
+                Assert.That(
+                    GetFatigue(enemy),
+                    Is.EqualTo(4f),
+                    "The returning spear did not preserve its soporific mode.");
+
+                bool duplicateReturnContinues =
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        spear,
+                        "ProcessDamageableHit",
+                        enemy,
+                        Vector2.zero);
+                Assert.That(duplicateReturnContinues, Is.False);
+                Assert.That(GetFatigue(enemy), Is.EqualTo(4f));
+                Assert.That(GetHealth(enemy), Is.EqualTo(5));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(spear, "HasHitEnemy"),
+                    Is.False);
+
+                yield return null;
+            }
+            finally
+            {
+                DestroyObject(hitStopObject);
+                Time.timeScale = 1f;
+                DestroyObject(config);
+                DestroyObject(enemyData);
+                DestroyObject(enemyProfile);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SoporificModeIgnoresDamageableTargetsWithoutFatigueContract()
+        {
+            ScriptableObject config = CreateConfig();
+            ScriptableObject bossData = CreateBossData(maxHealth: 20);
+            GameObject playerObject = CreatePlayerProxy(new Vector3(15000f, 0f, 0f));
+            GameObject spearObject = CreateSpearObject(config, new Vector3(15000f, 3f, 0f));
+            GameObject bossObject = CreateBoss(bossData, new Vector3(15002f, 0f, 0f));
+            BoxCollider2D bossCollider = bossObject.AddComponent<BoxCollider2D>();
+
+            try
+            {
+                Component spear = spearObject.GetComponent(ResolveRuntimeType(SpearTypeName));
+                Component boss = bossObject.GetComponent(ResolveRuntimeType(BossTypeName));
+                InitializeSpear(
+                    spear,
+                    playerObject.GetComponent<Collider2D>(),
+                    "Soporific");
+                ReflectionTestUtilities.InvokeInstance(spear, "SetDamage", 9, 9);
+
+                ReflectionTestUtilities.InvokeInstance(
+                    spear,
+                    "ProcessHit",
+                    bossCollider,
+                    Vector2.zero,
+                    Vector2.up,
+                    true,
+                    Vector2.right);
+
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<int>(boss, "CurrentHealth"),
+                    Is.EqualTo(20),
+                    "Soporific impact fell through to IDamageable.TakeDamage.");
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(spear, "HasHitEnemy"),
+                    Is.False);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(spear, "Mode").ToString(),
+                    Is.EqualTo("Soporific"));
 
                 yield return null;
             }
             finally
             {
                 DestroyObject(config);
+                DestroyObject(bossData);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SleepingEnemyRejectsSoporificHitButCanBeKilledByLethalMode()
+        {
+            ScriptableObject config = CreateConfig();
+            ScriptableObject enemyData = CreateEnemyData(
+                maxHealth: 2,
+                maxFatigue: 1,
+                fatiguePerSoporificHit: 1);
+            ScriptableObject enemyProfile = ScriptableObject.CreateInstance(
+                ResolveRuntimeType(WalkingProfileTypeName));
+            GameObject playerObject = CreatePlayerProxy(new Vector3(17000f, 0f, 0f));
+            GameObject enemyObject = CreateWalkingEnemy(
+                enemyData,
+                enemyProfile,
+                new Vector3(17002f, 0f, 0f));
+            GameObject soporificSpearObject = CreateSpearObject(
+                config,
+                new Vector3(17000f, 3f, 0f));
+            GameObject lethalSpearObject = CreateSpearObject(
+                config,
+                new Vector3(17000f, 4f, 0f));
+
+            try
+            {
+                Component enemy = enemyObject.GetComponent(
+                    ResolveRuntimeType(WalkingEnemyTypeName));
+                Assert.That(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        enemy,
+                        "ApplySpearFatigue",
+                        1,
+                        Vector2.zero,
+                        Vector2.left),
+                    Is.True);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(enemy, "IsSleeping"),
+                    Is.True);
+
+                Component soporificSpear = soporificSpearObject.GetComponent(
+                    ResolveRuntimeType(SpearTypeName));
+                InitializeSpear(
+                    soporificSpear,
+                    playerObject.GetComponent<Collider2D>(),
+                    "Soporific");
+                ReflectionTestUtilities.InvokeInstance(soporificSpear, "SetDamage", 99, 99);
+                ReflectionTestUtilities.InvokeInstance<bool>(
+                    soporificSpear,
+                    "ProcessDamageableHit",
+                    enemy,
+                    Vector2.zero);
+
+                Assert.That(GetFatigue(enemy), Is.EqualTo(0f));
+                Assert.That(GetHealth(enemy), Is.EqualTo(2));
+                Assert.That(
+                    ReflectionTestUtilities.GetInstanceField<bool>(enemy, "isDead"),
+                    Is.False);
+
+                Component lethalSpear = lethalSpearObject.GetComponent(
+                    ResolveRuntimeType(SpearTypeName));
+                InitializeSpear(
+                    lethalSpear,
+                    playerObject.GetComponent<Collider2D>(),
+                    "Lethal");
+                ReflectionTestUtilities.InvokeInstance(lethalSpear, "SetDamage", 2, 0);
+                bool lethalDamageApplied = ReflectionTestUtilities.InvokeInstance<bool>(
+                    lethalSpear,
+                    "ProcessDamageableHit",
+                    enemy,
+                    Vector2.zero);
+
+                Assert.That(lethalDamageApplied, Is.True);
+                Assert.That(
+                    ReflectionTestUtilities.GetInstanceField<bool>(enemy, "isDead"),
+                    Is.True,
+                    "Lethal mode could not kill a sleeping enemy.");
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(lethalSpear, "HasHitEnemy"),
+                    Is.True);
+
+                yield return null;
+                Assert.That(enemyObject == null, Is.True);
+            }
+            finally
+            {
+                DestroyObject(config);
                 DestroyObject(enemyData);
                 DestroyObject(enemyProfile);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SpearModeIsCapturedOnceAndUnaffectedByLaterPlayerModeChanges()
+        {
+            ScriptableObject config = CreateConfig();
+            GameObject playerObject = CreatePlayerProxy(new Vector3(19000f, 0f, 0f));
+            GameObject spearObject = CreateSpearObject(config, new Vector3(19000f, 3f, 0f));
+            GameObject combatObject = Fixture.CreateGameObject("Phase5ModeOwner");
+            combatObject.SetActive(false);
+
+            try
+            {
+                Component combat = combatObject.AddComponent(
+                    ResolveRuntimeType("PlayerCombat"));
+                object soporificMode = Enum.Parse(
+                    ResolveRuntimeType(SpearModeTypeName),
+                    "Soporific");
+                object lethalMode = Enum.Parse(
+                    ResolveRuntimeType(SpearModeTypeName),
+                    "Lethal");
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "_equippedSpearMode",
+                    soporificMode);
+
+                Component spear = spearObject.GetComponent(ResolveRuntimeType(SpearTypeName));
+                ReflectionTestUtilities.InvokeInstance(
+                    spear,
+                    "Initialize",
+                    playerObject.GetComponent<Collider2D>(),
+                    false,
+                    5f,
+                    soporificMode);
+
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "_equippedSpearMode",
+                    lethalMode);
+                ReflectionTestUtilities.InvokeInstance(
+                    spear,
+                    "Initialize",
+                    playerObject.GetComponent<Collider2D>(),
+                    false,
+                    5f,
+                    lethalMode);
+
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(spear, "Mode"),
+                    Is.EqualTo(soporificMode),
+                    "A later equipped-mode change or reinitialization altered the launched spear.");
+
+                yield return null;
+            }
+            finally
+            {
+                DestroyObject(config);
             }
         }
 
@@ -271,7 +581,8 @@ namespace SpearWander.PlayModeTests
                     wallCollider,
                     new Vector2(10001f, 0f),
                     Vector2.right,
-                    true);
+                    true,
+                    Vector2.zero);
 
                 Assert.That(
                     ReflectionTestUtilities.GetInstanceField<object>(spear, "currentState").ToString(),
@@ -355,6 +666,15 @@ namespace SpearWander.PlayModeTests
             return player;
         }
 
+        private GameObject CreateHitStopManager()
+        {
+            GameObject managerObject = Fixture.CreateGameObject("Phase5HitStopManager");
+            managerObject.SetActive(false);
+            managerObject.AddComponent(ResolveRuntimeType(HitStopManagerTypeName));
+            managerObject.SetActive(true);
+            return managerObject;
+        }
+
         private GameObject CreateBoss(ScriptableObject data, Vector3 position)
         {
             GameObject bossObject = Fixture.CreateGameObject("Phase5BossTarget");
@@ -426,13 +746,53 @@ namespace SpearWander.PlayModeTests
             return data;
         }
 
-        private static ScriptableObject CreateEnemyData(int maxHealth)
+        private static ScriptableObject CreateEnemyData(
+            int maxHealth,
+            int maxFatigue = 20,
+            int fatiguePerSoporificHit = 1)
         {
             ScriptableObject data = ScriptableObject.CreateInstance(
                 ResolveRuntimeType(EnemyDataTypeName));
             ReflectionTestUtilities.SetInstanceField(data, "maxHealth", maxHealth);
             ReflectionTestUtilities.SetInstanceField(data, "speed", 0f);
+            ReflectionTestUtilities.SetInstanceField(data, "maxFatigue", maxFatigue);
+            ReflectionTestUtilities.SetInstanceField(
+                data,
+                "fatiguePerSoporificHit",
+                fatiguePerSoporificHit);
             return data;
+        }
+
+        private static int GetHealth(Component enemy)
+        {
+            return ReflectionTestUtilities.GetInstanceField<int>(
+                enemy,
+                "currentHealth");
+        }
+
+        private static float GetFatigue(Component enemy)
+        {
+            return ReflectionTestUtilities.GetInstanceField<float>(
+                enemy,
+                "currentFatigue");
+        }
+
+        private static void InitializeSpear(
+            Component spear,
+            Collider2D playerCollider,
+            string modeName)
+        {
+            object mode = Enum.Parse(
+                ResolveRuntimeType(SpearModeTypeName),
+                modeName);
+
+            ReflectionTestUtilities.InvokeInstance(
+                spear,
+                "Initialize",
+                playerCollider,
+                false,
+                5f,
+                mode);
         }
 
         private static string SnapshotConfig(ScriptableObject config)

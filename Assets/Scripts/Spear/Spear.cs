@@ -21,8 +21,10 @@ public partial class Spear : MonoBehaviour
     public event Action<Spear> OnSpearReturned;
 
     public bool HasHitEnemy { get; private set; }
+    public SpearMode Mode { get; private set; } = SpearMode.Lethal;
     public SpearConfig Configuration => spearConfig;
 
+    private bool _modeCaptured;
     public float EffectiveMass => spearConfig != null ? spearConfig.RigidbodyMass : 2f;
     public float EffectiveGravityScale => spearConfig != null ? spearConfig.FlightGravityScale : 3f;
     public float EffectiveLinearDamping => spearConfig != null ? spearConfig.FlightLinearDamping : 0f;
@@ -131,6 +133,15 @@ public partial class Spear : MonoBehaviour
         bool canSpawnRope,
         float ropeLen = 5f)
     {
+        Initialize(playerCol, canSpawnRope, ropeLen, SpearMode.Lethal);
+    }
+
+    public void Initialize(
+        Collider2D playerCol,
+        bool canSpawnRope,
+        float ropeLen,
+        SpearMode mode)
+    {
         if (spearConfig == null && !_missingConfigWarningLogged)
         {
             Debug.LogWarning(
@@ -143,6 +154,11 @@ public partial class Spear : MonoBehaviour
 
         _playerCollider = playerCol;
         _playerTransform = playerCol.transform;
+        if (!_modeCaptured)
+        {
+            Mode = mode;
+            _modeCaptured = true;
+        }
 
         ResetCameraImpulseCooldown();
 

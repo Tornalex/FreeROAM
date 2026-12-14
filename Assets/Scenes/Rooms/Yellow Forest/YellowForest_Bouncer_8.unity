@@ -303,6 +303,18 @@ PrefabInstance:
       value: 1.5
       objectReference: {fileID: 0}
     - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
       propertyPath: m_LocalPosition.x
       value: -10
       objectReference: {fileID: 0}
@@ -611,8 +623,8 @@ PolygonCollider2D:
     m_Paths:
     - - {x: 64.75, y: -8.75}
       - {x: 64.75, y: 35.75}
-      - {x: -14.75, y: 35.75}
-      - {x: -14.75, y: -8.75}
+      - {x: -92.75, y: 35.75}
+      - {x: -92.75, y: -8.75}
   m_UseDelaunayMesh: 1
 --- !u!4 &848543990
 Transform:
@@ -642,12 +654,24 @@ PrefabInstance:
       value: 2.25
       objectReference: {fileID: 0}
     - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
       propertyPath: m_LocalPosition.x
       value: -73
       objectReference: {fileID: 0}
     - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -7
+      value: -5.5
       objectReference: {fileID: 0}
     - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1313,6 +1337,18 @@ PrefabInstance:
     - target: {fileID: 1204821405555415399, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
       propertyPath: bounceMultiplier
       value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1402130764895805783, guid: fc622655dfff4f3429b1797a27ddb875, type: 3}
       propertyPath: m_LocalPosition.x

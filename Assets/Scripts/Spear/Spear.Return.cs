@@ -23,8 +23,16 @@ public partial class Spear : MonoBehaviour
                 : transform.parent;
 
         if (embeddedTarget != null &&
-            embeddedTarget.TryGetComponent(
-                out IDamageable embeddedEnemy))
+            Mode == SpearMode.Soporific &&
+            embeddedTarget.GetComponentInParent<ISpearFatigueReceiver>()
+                is ISpearFatigueReceiver embeddedFatigueReceiver)
+        {
+            _fatigueReceiversHitDuringReturn.Add(
+                embeddedFatigueReceiver);
+        }
+        else if (embeddedTarget != null &&
+                 embeddedTarget.TryGetComponent(
+                     out IDamageable embeddedEnemy))
         {
             _enemiesHitDuringReturn.Add(
                 embeddedEnemy

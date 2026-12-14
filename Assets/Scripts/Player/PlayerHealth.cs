@@ -244,7 +244,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
         BaseEnemy enemy = collider.GetComponentInParent<BaseEnemy>();
         if (enemy != null)
-            return !enemy.isDead;
+            return !enemy.isDead && !enemy.IsSleeping;
 
         Boss boss = collider.GetComponentInParent<Boss>();
         return boss != null && !boss.IsDead;

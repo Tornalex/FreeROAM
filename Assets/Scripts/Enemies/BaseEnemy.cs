@@ -5,10 +5,20 @@ using SpearWander.Abilities;
 // Questa classe è "abstract" perché non la assegnerai mai direttamente a un nemico.
 // È un "modello" da cui gli altri nemici prenderanno le funzioni.
 [RequireComponent(typeof(Rigidbody2D), typeof(SpriteRenderer))]
-public abstract class BaseEnemy : MonoBehaviour, IDamageable, IBounceable
+public abstract class BaseEnemy : MonoBehaviour, IDamageable, IBounceable, ISpearFatigueReceiver
 {
     [SerializeField] protected EnemyData enemyData;
     protected int currentHealth;
+    protected float currentFatigue;
+
+    private bool _isSleeping;
+    private float _lastSoporificHitTime = float.NegativeInfinity;
+
+    public float CurrentFatigue => currentFatigue;
+    public int MaxFatigue => enemyData != null ? Mathf.Max(1, enemyData.maxFatigue) : 1;
+    public bool IsSleeping => _isSleeping && !isDead;
+
+    protected virtual bool CanReceiveSoporificFatigue => false;
 
     [Header("Persistent Death Tracking (Auto-Assigned)")]
     [SerializeField, HideInInspector] private string stableIdentity;
@@ -55,11 +65,13 @@ public abstract class BaseEnemy : MonoBehaviour, IDamageable, IBounceable
         if (enemyData != null)
         {
             currentHealth = enemyData.maxHealth;
+            currentFatigue = MaxFatigue;
         }
         else
         {
             Debug.LogError($"[BaseEnemy] {name} has no EnemyData assigned.", this);
             currentHealth = 1;
+            currentFatigue = 1f;
         }
     }
 
@@ -124,6 +136,75 @@ public abstract class BaseEnemy : MonoBehaviour, IDamageable, IBounceable
         if (currentHealth <= 0) Die();
 
         return damage > 0;
+    }
+
+    public bool ApplySpearFatigue(
+        int hitCount,
+        Vector2 hitPoint,
+        Vector2 damageSourcePosition)
+    {
+        if (isDead ||
+            _isSleeping ||
+            !CanReceiveSoporificFatigue ||
+            enemyData == null ||
+            hitCount <= 0)
+            return false;
+
+        float fatigueLoss =
+            (float)Mathf.Max(1, enemyData.fatiguePerSoporificHit) * hitCount;
+
+        currentFatigue = Mathf.Clamp(
+            currentFatigue - fatigueLoss,
+            0f,
+            MaxFatigue);
+        _lastSoporificHitTime = Time.time;
+
+        if (currentFatigue <= 0f)
+            EnterSleep();
+
+        return true;
+    }
+
+    /// <summary>
+    /// Advances fatigue recovery for archetypes that opt into it. Recovery
+    /// remains independent of health damage and stops permanently on sleep.
+    /// </summary>
+    protected void TickFatigueRegeneration()
+    {
+        currentFatigue = Mathf.Clamp(currentFatigue, 0f, MaxFatigue);
+
+        if (isDead ||
+            _isSleeping ||
+            enemyData == null ||
+            enemyData.fatigueRegenPerSecond <= 0f ||
+            currentFatigue >= MaxFatigue)
+        {
+            return;
+        }
+
+        if (Time.time - _lastSoporificHitTime < enemyData.fatigueRegenDelay)
+            return;
+
+        currentFatigue = Mathf.Clamp(
+            currentFatigue + enemyData.fatigueRegenPerSecond * Time.fixedDeltaTime,
+            0f,
+            MaxFatigue);
+    }
+
+    protected virtual void EnterSleep()
+    {
+        if (isDead || _isSleeping)
+            return;
+
+        _isSleeping = true;
+        currentFatigue = 0f;
+        knockback?.EndKnockback();
+
+        if (rb != null)
+            rb.linearVelocity = Vector2.zero;
+
+        if (animator != null)
+            animator.SetFloat("Speed", 0f);
     }
 
     public virtual float GetBounceMultiplier() => 1f;

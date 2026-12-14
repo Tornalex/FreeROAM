@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 
 namespace SpearWander.PlayModeTests
@@ -268,10 +270,329 @@ namespace SpearWander.PlayModeTests
             }
         }
 
+        [UnityTest]
+        public IEnumerator SpearModeInputTogglesOnceAndConsumesSameFrameFire()
+        {
+            PlayerFixture player = CreatePlayerFixture(
+                "Phase4SpearModeInputPlayer",
+                enableCombat: true);
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            InputSettings.UpdateMode previousUpdateMode =
+                InputSystem.settings.updateMode;
+            Component combat = (Component)ReflectionTestUtilities.GetProperty(
+                player.Player,
+                "Combat");
+            Component input = (Component)ReflectionTestUtilities.GetProperty(
+                player.Player,
+                "Input");
+
+            try
+            {
+                InputSystem.settings.updateMode =
+                    InputSettings.UpdateMode.ProcessEventsManually;
+
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "EquippedSpearMode").ToString(),
+                    Is.EqualTo("Lethal"));
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                ReflectionTestUtilities.InvokeInstance(input, "Update");
+
+                // A simultaneous Fire press is consumed by the valid mode switch.
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Tab));
+                InputSystem.QueueStateEvent(
+                    mouse,
+                    new MouseState().WithButton(MouseButton.Left));
+                InputSystem.Update();
+                ReflectionTestUtilities.InvokeInstance(input, "Update");
+
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "EquippedSpearMode").ToString(),
+                    Is.EqualTo("Soporific"));
+                Assert.That(
+                    ReflectionTestUtilities.GetInstanceField<bool>(
+                        combat,
+                        "_isMouseAiming"),
+                    Is.False,
+                    "A same-frame Fire press started aiming during the switch.");
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "CurrentSpear"),
+                    Is.Null,
+                    "A same-frame Fire press launched a spear during the switch.");
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(
+                        input,
+                        "FireTriggered"),
+                    Is.False);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<bool>(
+                        input,
+                        "MouseFirePressed"),
+                    Is.False);
+
+                // Holding Tab across frames is not another press.
+                InputSystem.Update();
+                ReflectionTestUtilities.InvokeInstance(input, "Update");
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "EquippedSpearMode").ToString(),
+                    Is.EqualTo("Soporific"));
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                ReflectionTestUtilities.InvokeInstance(input, "Update");
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Tab));
+                InputSystem.Update();
+                ReflectionTestUtilities.InvokeInstance(input, "Update");
+
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "EquippedSpearMode").ToString(),
+                    Is.EqualTo("Lethal"),
+                    "A second press after release did not toggle back to Lethal.");
+            }
+            finally
+            {
+                if (keyboard != null)
+                    InputSystem.RemoveDevice(keyboard);
+                if (mouse != null)
+                    InputSystem.RemoveDevice(mouse);
+                InputSystem.settings.updateMode = previousUpdateMode;
+                DestroyPlayerData(player);
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SpearModeSwitchRejectsUnavailableAndAttackingStates()
+        {
+            PlayerFixture player = CreatePlayerFixture(
+                "Phase4SpearModeLockPlayer",
+                enableCombat: true);
+            ScriptableObject spearConfig = CreateData("SpearConfig");
+            GameObject spearObject = null;
+
+            try
+            {
+                Component combat = (Component)ReflectionTestUtilities.GetProperty(
+                    player.Player,
+                    "Combat");
+
+                bool firstSwitch = ReflectionTestUtilities.InvokeInstance<bool>(
+                    combat,
+                    "TryToggleEquippedSpearMode");
+                Assert.That(firstSwitch, Is.True);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "EquippedSpearMode").ToString(),
+                    Is.EqualTo("Soporific"));
+
+                ReflectionTestUtilities.SetInstanceField(combat, "_isMouseAiming", true);
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "Mode changed while a mouse attack was being aimed.");
+                ReflectionTestUtilities.SetInstanceField(combat, "_isMouseAiming", false);
+
+                spearObject = CreateSpearObject(
+                    "Phase4InFlightSpear",
+                    spearConfig);
+                Component spear = spearObject.GetComponent(
+                    ResolveRuntimeType("Spear"));
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "_currentSpear",
+                    spear);
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "Mode changed while a spear was outside the player's hand.");
+
+                ReflectionTestUtilities.SetInstanceField(combat, "_currentSpear", null);
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "_isSpearReturning",
+                    true);
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "Mode changed during spear return.");
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "_isSpearReturning",
+                    false);
+
+                ReflectionTestUtilities.SetInstanceField(
+                    player.Dash,
+                    "<IsDashing>k__BackingField",
+                    true);
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "Mode changed during Dash.");
+                ReflectionTestUtilities.SetInstanceField(
+                    player.Dash,
+                    "<IsDashing>k__BackingField",
+                    false);
+
+                ReflectionTestUtilities.SetInstanceField(
+                    player.Pogo,
+                    "<IsPlunging>k__BackingField",
+                    true);
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "Mode changed during Pogo.");
+                ReflectionTestUtilities.SetInstanceField(
+                    player.Pogo,
+                    "<IsPlunging>k__BackingField",
+                    false);
+
+                ReflectionTestUtilities.InvokeInstance(player.Player, "BeginHealing");
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "Mode changed while Player.CanAct was false.");
+                ReflectionTestUtilities.InvokeInstance(player.Player, "EndHealing");
+
+                bool lockReleased = ReflectionTestUtilities.InvokeInstance<bool>(
+                    combat,
+                    "TryToggleEquippedSpearMode");
+                Assert.That(lockReleased, Is.True);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "EquippedSpearMode").ToString(),
+                    Is.EqualTo("Lethal"),
+                    "A rejected/finished change left a persistent mode lock.");
+
+                yield return null;
+            }
+            finally
+            {
+                DestroyPlayerData(player);
+                DestroyObject(spearObject);
+                DestroyObject(spearConfig);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerCombatPassesEquippedModeToEachNewSpearInstance()
+        {
+            PlayerFixture player = CreatePlayerFixture(
+                "Phase4SpearModeLaunchPlayer",
+                enableCombat: true);
+            ScriptableObject spearConfig = CreateData("SpearConfig");
+            GameObject spearTemplate = null;
+            Component combat = (Component)ReflectionTestUtilities.GetProperty(
+                player.Player,
+                "Combat");
+
+            try
+            {
+                spearTemplate = CreateSpearObject(
+                    "Phase4SpearTemplate",
+                    spearConfig);
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "spearPrefab",
+                    spearTemplate);
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "firePoint",
+                    player.Root.transform);
+
+                Assert.IsTrue(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"));
+                ReflectionTestUtilities.InvokeInstance(combat, "Fire");
+
+                Component firstSpear = (Component)ReflectionTestUtilities.GetProperty(
+                    combat,
+                    "CurrentSpear");
+                Assert.IsNotNull(firstSpear);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        firstSpear,
+                        "Mode").ToString(),
+                    Is.EqualTo("Soporific"));
+
+                // Even an externally changed player field cannot alter the
+                // already-launched spear's initialization snapshot.
+                ReflectionTestUtilities.SetInstanceField(
+                    combat,
+                    "_equippedSpearMode",
+                    Enum.Parse(ResolveRuntimeType("SpearMode"), "Lethal"));
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        firstSpear,
+                        "Mode").ToString(),
+                    Is.EqualTo("Soporific"));
+                Assert.IsFalse(
+                    ReflectionTestUtilities.InvokeInstance<bool>(
+                        combat,
+                        "TryToggleEquippedSpearMode"),
+                    "The player changed mode while the spear was in flight.");
+
+                ReflectionTestUtilities.InvokeInstance(
+                    combat,
+                    "CatchSpear",
+                    firstSpear);
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        combat,
+                        "CurrentSpear"),
+                    Is.Null);
+
+                ReflectionTestUtilities.InvokeInstance(combat, "Fire");
+                Component secondSpear = (Component)ReflectionTestUtilities.GetProperty(
+                    combat,
+                    "CurrentSpear");
+                Assert.That(
+                    ReflectionTestUtilities.GetProperty<object>(
+                        secondSpear,
+                        "Mode").ToString(),
+                    Is.EqualTo("Lethal"),
+                    "A newly launched spear did not acquire the equipped mode.");
+
+                yield return null;
+            }
+            finally
+            {
+                ReflectionTestUtilities.InvokeInstance(combat, "ResetState");
+                DestroyPlayerData(player);
+                DestroyObject(spearTemplate);
+                DestroyObject(spearConfig);
+            }
+        }
+
         private PlayerFixture CreatePlayerFixture(
             string name,
             ScriptableObject sharedStats = null,
-            ScriptableObject sharedEssence = null)
+            ScriptableObject sharedEssence = null,
+            bool enableCombat = false)
         {
             GameObject root = Fixture.CreateGameObject(name);
             root.SetActive(false);
@@ -334,11 +655,27 @@ namespace SpearWander.PlayModeTests
             Component essenceComponent = root.AddComponent(ResolveRuntimeType("PlayerEssence"));
             Component knockback = root.AddComponent(ResolveRuntimeType("Knockback"));
 
+            if (enableCombat)
+            {
+                Component predictor = root.AddComponent(
+                    ResolveRuntimeType("SpearTrajectoryPredictor"));
+                Component renderer = root.AddComponent(
+                    ResolveRuntimeType("SpearTrajectoryRenderer"));
+                ReflectionTestUtilities.SetInstanceField(
+                    combatComponent,
+                    "_trajectoryPredictor",
+                    predictor);
+                ReflectionTestUtilities.SetInstanceField(
+                    combatComponent,
+                    "_trajectoryRenderer",
+                    renderer);
+            }
+
             ((Behaviour)movement).enabled = false;
             ((Behaviour)jump).enabled = false;
             ((Behaviour)dash).enabled = false;
             ((Behaviour)pogo).enabled = false;
-            ((Behaviour)combatComponent).enabled = false;
+            ((Behaviour)combatComponent).enabled = enableCombat;
 
             root.SetActive(true);
 
@@ -347,6 +684,8 @@ namespace SpearWander.PlayModeTests
             ReflectionTestUtilities.SetInstanceField(dash, "_player", player);
             ReflectionTestUtilities.SetInstanceField(pogo, "_player", player);
             ReflectionTestUtilities.SetInstanceField(movement, "_player", player);
+            if (!enableCombat)
+                ReflectionTestUtilities.SetInstanceField(combatComponent, "_player", player);
 
             return new PlayerFixture(
                 root,
@@ -384,6 +723,26 @@ namespace SpearWander.PlayModeTests
             enemy.SetActive(true);
             ((Behaviour)walkingEnemy).enabled = false;
             return enemy;
+        }
+
+        private GameObject CreateSpearObject(
+            string name,
+            ScriptableObject spearConfig)
+        {
+            GameObject spearObject = Fixture.CreateGameObject(name);
+            spearObject.SetActive(false);
+            spearObject.transform.position = new Vector3(6000f, 6000f, 0f);
+            spearObject.AddComponent<Rigidbody2D>();
+            spearObject.AddComponent<BoxCollider2D>();
+            spearObject.AddComponent<PlatformEffector2D>();
+            Component spear = spearObject.AddComponent(
+                ResolveRuntimeType("Spear"));
+            ReflectionTestUtilities.SetInstanceField(
+                spear,
+                "spearConfig",
+                spearConfig);
+            spearObject.SetActive(true);
+            return spearObject;
         }
 
         private GameObject CreateEnemyProjectile(int damage)
@@ -477,6 +836,13 @@ namespace SpearWander.PlayModeTests
         {
             Component component = enemy.GetComponent(ResolveRuntimeType(WalkingEnemyTypeName));
             return ReflectionTestUtilities.GetInstanceField<int>(component, "currentHealth");
+        }
+
+        private static bool TrySwitchSpearMode(Component combat)
+        {
+            return ReflectionTestUtilities.InvokeInstance<bool>(
+                combat,
+                "TryToggleEquippedSpearMode");
         }
 
         private static string SnapshotEssenceData(ScriptableObject data)
